@@ -43,3 +43,20 @@ Run code checks with Node and jsdom available:
 `node --test learning-engine.test.mjs session-controller.test.mjs persistence.test.mjs machine-dom.test.mjs`.
 The DOM test resolves jsdom via the environment (NODE_PATH may point to its
 installation); it is a development-only dependency, not a runtime package.
+
+## Non-destructive restart icon
+
+A separate restart icon resets only the current construction. It cancels audio,
+abandons an unfinished encounter and starts a new practice session while keeping
+the complete recorded-learning journal, errors/review debt, taught mappings,
+settled coins, purchased parts, preferences and owned-world claims. A partial
+basic build keeps its round id, so it cannot be imported as a completed machine.
+Only an already completed four-connection build advances the round before reset.
+READY restore now also accepts taught mappings from an earlier partial attempt;
+existing snapshot shape/version and later-round consistency checks are unchanged.
+
+The complex challenge has the same icon at every stage. It clears pending groups
+and successful-listening state, reserves a fresh attempt, and keeps owned claims.
+No reset awards possessions or starts audio; stale ended callbacks cannot unlock
+construction. Restart is distinct from the existing explicit corrupt-save erase.
+A new icon toolbar presents both restart and the complex-word puzzle entry.

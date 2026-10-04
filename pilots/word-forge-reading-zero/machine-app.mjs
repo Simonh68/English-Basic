@@ -46,6 +46,7 @@ function render(){
   $('connections').innerHTML=Array.from({length:4},(_,i)=>`<g class="connection-module ${i<session.connections?'installed':''}"><rect class="connection ${i<session.connections?'on':''}" x="${23+i*60}" y="${(i%2?115:75)-17}" width="34" height="34" rx="9"/><path d="M${32+i*60} ${i%2?115:75}h16m-8-8v16" stroke="${i<session.connections?'#fff2c3':'#648496'}" stroke-width="4"/></g>`).join('');
   $('dots').innerHTML=Array.from({length:4},(_,i)=>`<span class="dot ${i<session.connections?'on':''}"></span>`).join('');
   $('pause').innerHTML=icon(phase==='PAUSED'?'play':'pause');$('pause').setAttribute('aria-label',phase==='PAUSED'?'חזרה לפעילות':'השהיה');
+  $('restart').innerHTML=icon('retry');$('restart').setAttribute('aria-label','התחלה מחדש ושמירת התוצאות');
   $('motion').innerHTML=icon('motion');$('motion').setAttribute('aria-pressed',String(reduced));
   const prompt=$('prompt'),choices=$('choices'),actions=$('actions');prompt.replaceChildren();choices.replaceChildren();actions.replaceChildren();
   $('signal').className='signal';$('signal').textContent='';
@@ -127,6 +128,7 @@ async function init(){
   player=new AudioPlayer({onProgress:p=>{const rail=$('audio-progress');if(rail)rail.style.width=`${p*100}%`;},onError:()=>{$('audio-error').hidden=false;}});
   $('pause').onclick=()=>action(()=>session.phase==='PAUSED'?session.resume():session.pause());
   $('motion').onclick=()=>action(()=>{reduced=!reduced;});
+  $('restart').onclick=()=>action(()=>{goalReady=false;teachReady=null;session.restartRound();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){clearAudio();session.pause();persist();render();}});
   window.addEventListener('pagehide',()=>{clearAudio();persist();});window.addEventListener('storage',event=>{if(event.key===STORAGE_KEY||event.key===null){storage.current();clearAudio();render();}});world=new BuildWorld(local);world.importCompletedRounds(session.round);worldView=setupWorldView(world,{beforeOpen:()=>{clearAudio();session.pause();persist();},afterClose:()=>render()});$('audio-error').innerHTML=glyph('retry')+glyph('sound');$('audio-error').setAttribute('aria-label','השמע לא הופעל. לחצו על הרמקול לנסות שוב.');if(session.rewardWordShown()||!saved)persist();render();
   setupComplexDemo({world,onWorld:()=>document.querySelector('.world-preview').click(),beforeOpen:()=>{clearAudio();session.pause();persist();},afterClose:()=>render()});

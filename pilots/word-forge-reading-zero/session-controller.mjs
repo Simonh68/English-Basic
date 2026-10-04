@@ -75,6 +75,14 @@ export class MachineSession {
   dispose(){if(this.engine.inspect().pending)this.engine.abandon(this.encounter);this.phase='STOPPED';}
   buyPart(id){return this.phase==='COMPLETE'&&this.rewards.buy(id);}
   continueRound(){if(this.phase!=='COMPLETE')return false;this.engine.newSession();this.round++;this.connections=0;this.index=0;this.practiceCount=0;this.reviewed.clear();this.lastEvent=null;this.phase='READY';this.task=null;this.encounter=null;this.heard.clear();this.selected=null;this.previous=null;return true;}
+  // Restart construction, never delete learning history, settled coins or possessions.
+  restartRound(){
+    if(this.engine.inspect().pending)this.engine.abandon(this.encounter);
+    this.engine.newSession();if(this.connections===4)this.round++;
+    this.connections=0;this.index=0;this.practiceCount=0;this.reviewed.clear();this.lastEvent=null;
+    this.phase='READY';this.task=null;this.encounter=null;this.heard.clear();this.selected=null;
+    this.supportedErrors=0;this.previous=null;return true;
+  }
   finish(){if(this.phase!=='COMPLETE')return false;this.phase='FINISHED';return true;}
   reopen(){if(this.phase!=='FINISHED')return false;this.phase='COMPLETE';return true;}
   snapshot(){return {version:1,learning:this.engine.snapshot(),rewards:this.rewards.snapshot(),session:{phase:this.phase,previous:this.previous,connections:this.connections,index:this.index,taughtIndex:this.taughtIndex,task:this.task,encounter:this.encounter,supportedErrors:this.supportedErrors,reviewed:[...this.reviewed],practiceCount:this.practiceCount,round:this.round,lastEvent:this.lastEvent}};}
@@ -91,7 +99,7 @@ export class MachineSession {
     if(state.taught.length!==s.taughtIndex)fail();
     if(s.task){const canonical=engine.availableActivities().find(t=>t.id===s.task.id);if(!canonical||JSON.stringify(canonical)!==JSON.stringify(Object.fromEntries(Object.entries(s.task).filter(([k])=>!['options','review'].includes(k))))||typeof s.task.review!=='boolean'||!Array.isArray(s.task.options)||s.task.options.length!==2||new Set(s.task.options).size!==2||!s.task.options.includes(s.task.itemId)||s.task.options.some(id=>!state.taught.includes(id)))fail();}
     const active=s.phase==='PAUSED'?s.previous:s.phase;
-    if(active==='PAUSED'||!active||(active==='TEACH'&&s.taughtIndex>=4)||(active==='READY'&&(s.connections||(s.round===1?s.taughtIndex!==0:s.taughtIndex!==4)))||(['COMPLETE','FINISHED'].includes(active)&&s.connections!==4))fail();
+    if(active==='PAUSED'||!active||(active==='TEACH'&&s.taughtIndex>=4)||(active==='READY'&&(s.connections||(s.round>1&&s.taughtIndex!==4)))||(['COMPLETE','FINISHED'].includes(active)&&s.connections!==4))fail();
     if(['PROMPT','SUPPORT','ERROR','REST'].includes(active)){if(!state.pending||state.pending.id!==s.encounter||state.pending.task.id!==s.task?.id||JSON.stringify(state.pending.options)!==JSON.stringify(s.task.options))fail();}
     else if(state.pending)fail();
     if(s.lastEvent&&JSON.stringify(state.outcomes.at(-1))!==JSON.stringify(s.lastEvent))fail();
