@@ -1950,6 +1950,7 @@
   <script src="../curriculum-data.js?v=2"></script>
   <script src="../progress.js?v=4"></script>
   <script src="../speech-runtime.js?v=1"></script>
+  <script src="../word-forge/recorded-audio.js?v=20261202"></script>
   <script>
     (() => {
       const speech = window.EFN_SPEECH || {
@@ -2514,6 +2515,7 @@
       function stopAllAudio() {
         audioGeneration += 1;
         speech.cancel();
+        window.WF_RECORDED?.cancel();
         cancelMediaPlayback?.();
         if (mediaAudio) {
           mediaAudio.pause();
@@ -2605,6 +2607,8 @@
         startButton.disabled = true;
         startButton.textContent = '◌';
         speech.cancel();
+        window.WF_RECORDED?.prime();
+        window.WF_RECORDED?.preload([...words.map(x=>x.word), ..."abcdefghijklmnopqrstuvwxyz", "Sound on"]);
         speech.prime();
         if (!appleTouchSpeechMode) ensureAudioContext();
         if (!audioUnlocked) await runSoundCheck();
@@ -2786,7 +2790,8 @@
             restoreBackground(backgroundWasDucked);
             resolve(result);
           };
-          speech.speak(text, { language, rate, pitch }).then(finish, () => finish({ ok: false, reason: 'exception' }));
+          const engine = appleTouchSpeechMode && window.WF_RECORDED ? window.WF_RECORDED : speech;
+          engine.speak(text, { language, rate, pitch }).then(finish, () => finish({ ok: false, reason: 'exception' }));
           setTimeout(() => finish({ ok: false, reason: 'timeout' }), Math.min(30000, Math.max(3000, text.length * 240 + 1500)));
         });
       }
@@ -3083,7 +3088,7 @@
         const id = ++runId;
         clearChallengeTimer();
         clearFeedbackAdvance();
-        if (!keepPrimed) speech.cancel();
+        if (!keepPrimed) { speech.cancel(); window.WF_RECORDED?.cancel(); }
         index = wordIndex;
         wordStage.hidden = false;
         challengeStage.hidden = true;
@@ -3117,6 +3122,8 @@
         const continueButton = wordStage.querySelector('#continueButton');
         repeatButton.addEventListener('click', () => {
           speech.cancel();
+          window.WF_RECORDED?.cancel();
+          window.WF_RECORDED?.prime();
           speech.prime();
           showWord(wordIndex, true);
         });
