@@ -1,0 +1,76 @@
+name: Word Forge recorded audio and validation
+on:
+  push:
+    branches: [work/word-forge-iphone-audio]
+    paths: ['.github/workflows/word-forge-recorded.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check navigation boundary
+        run: |
+          node scripts/main-tree-scope.mjs check
+          node scripts/main-tree-scope.mjs list
+      - name: Install recorded speech generator
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq espeak-ng ffmpeg libsndfile1
+          pip install --quiet torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet 'kokoro==0.9.4' 'soundfile==0.13.1' 'numpy<3' 'transformers<5' 'huggingface-hub<1'
+      - name: Generate and validate every word and letter
+        env:
+          HF_HUB_DISABLE_XET: '1'
+          TOKENIZERS_PARALLELISM: 'false'
+        run: |
+          python - <<'PY'
+          import json,re,string,subprocess,tempfile
+          from pathlib import Path
+          import numpy as np
+          import soundfile as sf
+          from kokoro import KPipeline
+          raw=Path('curriculum-data.js').read_text()
+          course=json.loads(raw[raw.index('{'):raw.rindex('}')+1])
+          lessons=[l for v in course['levels'] for l in v['lessons']]
+          assert len(lessons)==50
+          words={w[0].lower() for l in lessons for k in ['words','transfer'] for w in l[k]}
+          def key(w): return re.sub(r'[^a-z0-9]+','-',w.lower()).strip('-')
+          clips={key(w):w for w in words}
+          clips.update({'letter-'+c:c.upper()+'.' for c in string.ascii_lowercase})
+          clips['sound-on']='Sound on'
+          output=Path('word-forge/audio');output.mkdir(exist_ok=True)
+          pipe=KPipeline(lang_code='a')
+          with tempfile.TemporaryDirectory() as tmp:
+              wav=Path(tmp)/'clip.wav'
+              for k,w in sorted(clips.items()):
+                  chunks=[np.asarray(a) for _,_,a in pipe(w,voice='af_heart',speed=.85) if a is not None]
+                  assert chunks,k
+                  samples=np.concatenate(chunks)
+                  assert len(samples)>1200 and np.max(np.abs(samples))>.01,k
+                  sf.write(wav,samples,24000)
+                  dest=output/(k+'.mp3')
+                  subprocess.run(['ffmpeg','-y','-loglevel','error','-i',str(wav),'-codec:a','libmp3lame','-b:a','64k',str(dest)],check=True)
+                  assert dest.stat().st_size>500,k
+          (output/'manifest.json').write_text(json.dumps({'count':len(clips),'clips':sorted(clips)},indent=2))
+          print('Generated',len(clips),'clips')
+          PY
+      - name: Sync the approved distribution copy
+        run: node scripts/sync-maayan-from-word-forge.mjs
+      - name: Verify main tree
+        run: |
+          node --check word-forge/recorded-audio.js
+          node scripts/test-main-tree.mjs
+      - name: Save validated recordings on work branch
+        run: |
+          git config user.name 'Word Forge Builder'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add word-forge/audio temp/index.html
+          git commit -m 'Generate and verify Word Forge recorded pronunciation'
+          git push origin HEAD:work/word-forge-iphone-audio
