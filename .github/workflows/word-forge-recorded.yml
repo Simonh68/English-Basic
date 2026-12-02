@@ -17,6 +17,8 @@ jobs:
           python-version: '3.11'
       - name: Check navigation boundary
         run: |
+          node scripts/sync-maayan-from-word-forge.mjs
+          mkdir -p word-forge/audio
           node scripts/main-tree-scope.mjs check
           node scripts/main-tree-scope.mjs list
       - name: Install recorded speech generator
